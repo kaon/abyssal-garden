@@ -6,9 +6,20 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transformSync } from 'esbuild';
-
 const here = path.dirname(fileURLToPath(import.meta.url));
+const kaiTak = process.argv.includes('--kai-tak');
+if (kaiTak) {
+  const tpl = readFileSync(path.join(here, 'kai-tak', 'template.html'), 'utf8');
+  const js = ['navigation.js', 'main.js'].map((f) => readFileSync(path.join(here, 'kai-tak', f), 'utf8')).join('\n');
+  if (!tpl.includes('/*KAI_TAK_SCRIPT*/')) throw new Error('Kai Tak template is missing its script placeholder');
+  const html = tpl.replace('/*KAI_TAK_SCRIPT*/', () => js);
+  const out = path.join(here, '..', 'kai-tak.html');
+  writeFileSync(out, html);
+  console.log(`kai-tak.html: ${(html.length / 1024).toFixed(1)} kB`);
+  process.exit(0);
+}
+
+const { transformSync } = await import('esbuild');
 const FILES = ['quality.js', 'math.js', 'shaders.js', 'world.js', 'main.js', 'audio.js']; // concatenation order matters
 const dev = process.argv.includes('--dev'), readable = dev || process.argv.includes('--readable');
 const out = dev ? 'dev.html' : 'index.html';

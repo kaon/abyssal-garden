@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node build.mjs",
     "build:readable": "node build.mjs --readable",
-    "build:dev": "node build.mjs --dev"
+    "build:dev": "node build.mjs --dev",
+    "build:kai-tak": "node build.mjs --kai-tak",
+    "test": "node test/kai-tak-navigation.test.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

@@ -83,6 +83,12 @@ This writes a new `index.html` next to this README. `npm run build:readable` wri
 
 `npm run build:dev` writes a separate `dev.html` with two extra tools that are not part of `index.html`: `F` flies the camera along a one-minute path through the whole world, and `B` runs that flight as a benchmark and reports frame and GPU times.
 
+### Kai Tak outdoor explorer
+
+`npm run build:kai-tak` writes a separate `kai-tak.html` around Kai Tak Sports Park. It uses CesiumJS and Open3Dhk's streamed 3D Tiles, so it needs an internet connection. Before building, replace `PASTE_OPEN3DHK_API_KEY_HERE` in `source/kai-tak/template.html` with an API key from the Lands Department. The key is visible in the browser page; use an API key intended for client-side applications.
+
+The controls are WASD + mouse look, Shift to sprint, and V to switch between Walk and Fly. In Fly mode, E and Q move vertically. The explorer keeps movement within 3 km of the park. To serve the page locally, run `python3 -m http.server` from the repository root and open `http://localhost:8000/kai-tak.html`.
+
 | File | What's inside |
 |---|---|
 | [`source/src/world.js`](source/src/world.js) | The world layout: rock walls, arches, tunnels, kelp forests, sponge gardens, fish schools, mantas, the ship and the whale tail. **A good place to start.** |
@@ -93,6 +99,7 @@ This writes a new `index.html` next to this README. `npm run build:readable` wri
 | [`source/src/math.js`](source/src/math.js) | Noise, random numbers and mesh-building helpers |
 | [`source/src/dev.js`](source/src/dev.js) | Development tools (fly-through and benchmark), only in `dev.html` |
 | [`source/template.html`](source/template.html) | The page around the scene: loading bar, start menu, links and their styles |
+| [`source/kai-tak`](source/kai-tak) | Kai Tak explorer page, movement/geofence logic, and map setup |
 
 Some easy first tweaks:
 

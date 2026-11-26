@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c2b">
+<title>Kai Tak Outdoor Explorer</title>
+<link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Widgets/widgets.css">
+<style>
+:root { color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; color: #f4f7fb; background: #111a25; }
+* { box-sizing: border-box; }
+html, body, #cesiumContainer { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { position: fixed; inset: 0; }
+#cesiumContainer { position: absolute; inset: 0; }
+.cesium-viewer-toolbar, .cesium-viewer-animationContainer, .cesium-viewer-timelineContainer, .cesium-viewer-bottom { display: none !important; }
+#topbar { position: absolute; z-index: 5; inset: max(14px, env(safe-area-inset-top)) 14px auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+#brand, #controls, #mode, #attribution, #message { border: 1px solid #ffffff26; background: #111a25df; box-shadow: 0 8px 30px #0005; backdrop-filter: blur(12px); }
+#brand { padding: 9px 14px; border-radius: 12px; font-weight: 750; letter-spacing: .02em; }
+#mode { pointer-events: auto; min-width: 128px; padding: 10px 14px; border-radius: 12px; color: white; font: inherit; font-weight: 750; cursor: pointer; }
+#mode:hover, #start:hover { filter: brightness(1.12); }
+#controls { position: absolute; z-index: 5; left: 14px; bottom: max(34px, env(safe-area-inset-bottom)); padding: 10px 13px; border-radius: 12px; color: #dae3ed; font-size: 12px; }
+#controls strong { color: white; }
+#attribution { position: absolute; z-index: 5; right: 14px; bottom: max(34px, env(safe-area-inset-bottom)); padding: 8px 11px; border-radius: 10px; font-size: 11px; color: #d3dce7; }
+#message { position: absolute; z-index: 6; left: 50%; top: max(68px, calc(env(safe-area-inset-top) + 56px)); transform: translateX(-50%); max-width: min(92vw, 680px); padding: 9px 13px; border-radius: 10px; text-align: center; color: #dce8f3; font-size: 13px; }
+#message.error { border-color: #ff927e80; color: #ffd3cb; }
+#stats { position: absolute; z-index: 5; left: 50%; bottom: max(34px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 11px; border: 1px solid #ffffff26; border-radius: 10px; background: #111a25df; color: #e6eef6; font-size: 12px; white-space: nowrap; }
+#intro { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; padding: 22px; background: linear-gradient(115deg, #08121dcc, #091521a8); transition: opacity .35s, visibility .35s; }
+body.playing #intro { opacity: 0; visibility: hidden; pointer-events: none; }
+#card { width: min(540px, 100%); padding: clamp(24px, 5vw, 42px); border: 1px solid #ffffff30; border-radius: 22px; background: #111d2aee; box-shadow: 0 20px 80px #0008; }
+h1 { margin: 0 0 9px; font-size: clamp(28px, 5vw, 42px); line-height: 1.1; }
+#card p { margin: 0 0 18px; color: #c3d0df; }
+#start { border: 0; border-radius: 10px; padding: 12px 18px; background: #a9e4ff; color: #0d1a25; font: inherit; font-weight: 800; cursor: pointer; }
+#introHelp { margin-top: 15px !important; font-size: 12px; }
+.cesium-viewer-cesiumWidgetContainer { cursor: crosshair; }
+@media (max-width: 650px) {
+  #controls { max-width: 58vw; font-size: 10px; }
+  #attribution { max-width: 38vw; font-size: 9px; text-align: right; }
+  #mode { min-width: 104px; padding: 9px 10px; }
+}
+</style>
+<script>
+window.CESIUM_BASE_URL = 'https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/';
+// Replace this placeholder with an Open3Dhk 3D Visualisation Map API key before use.
+window.KAI_TAK_API_KEY = 'PASTE_OPEN3DHK_API_KEY_HERE';
+</script>
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js"></script>
+</head>
+<body>
+<div id="cesiumContainer" aria-label="3D map around Kai Tak Sports Park"></div>
+<div id="topbar">
+  <div id="brand">KAI TAK · OUTDOOR EXPLORER</div>
+  <button id="mode" type="button">Mode: Walk</button>
+</div>
+<div id="message" role="status">Preparing the map…</div>
+<div id="stats" aria-live="polite">Walk · 0.00 / 3.00 km from the park</div>
+<div id="controls"><strong>WASD</strong> move · <strong>Mouse</strong> look · <strong>Shift</strong> sprint · <strong>V</strong> switch mode · <strong>Esc</strong> release mouse<br>Fly mode: <strong>E / Q</strong> up and down</div>
+<div id="attribution">Map data © Lands Department, HKSAR Government</div>
+<div id="intro">
+  <section id="card">
+    <h1>Explore Kai Tak</h1>
+    <p>Walk the streets or fly above the neighborhood. Explore within 3 km of Kai Tak Sports Park.</p>
+    <button id="start" type="button">Start exploring</button>
+    <p id="introHelp">WASD to move · Mouse to look · Shift to sprint · V to switch between Walk and Fly.</p>
+  </section>
+</div>
+<script>
+// Shared by the browser page and Node's built-in tests.
+(() => {
+  const EARTH_RADIUS_METERS = 6371008.8;
+  const PARK_CENTER = Object.freeze({ longitude: 114.19481, latitude: 22.32456 });
+  const PLAY_RADIUS_METERS = 3000;
+  const radians = (degrees) => degrees * Math.PI / 180;
+  const degrees = (radiansValue) => radiansValue * 180 / Math.PI;
+
+  function distanceMeters(lon1, lat1, lon2, lat2) {
+    const phi1 = radians(lat1), phi2 = radians(lat2);
+    const dPhi = phi2 - phi1, dLambda = radians(lon2 - lon1);
+    const a = Math.sin(dPhi / 2) ** 2 + Math.cos(phi1) * Math.cos(phi2) * Math.sin(dLambda / 2) ** 2;
+    return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(Math.min(1, a)));
+  }
+
+  function clampToPlayArea(longitude, latitude, center = PARK_CENTER, radius = PLAY_RADIUS_METERS) {
+    const distance = distanceMeters(center.longitude, center.latitude, longitude, latitude);
+    if (distance <= radius) return [longitude, latitude];
+
+    const phi1 = radians(center.latitude), lambda1 = radians(center.longitude);
+    const phi2 = radians(latitude), lambda2 = radians(longitude);
+    const bearing = Math.atan2(
+      Math.sin(lambda2 - lambda1) * Math.cos(phi2),
+      Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(lambda2 - lambda1)
+    );
+    const angularDistance = radius / EARTH_RADIUS_METERS;
+    const sinPhi2 = Math.sin(phi1) * Math.cos(angularDistance) + Math.cos(phi1) * Math.sin(angularDistance) * Math.cos(bearing);
+    const phi = Math.asin(sinPhi2);
+    const lambda = lambda1 + Math.atan2(
+      Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(phi1),
+      Math.cos(angularDistance) - Math.sin(phi1) * Math.sin(phi)
+    );
+    return [degrees(lambda), degrees(phi)];
+  }
+
+  function formatStatus(mode, distanceKm, radiusMeters = PLAY_RADIUS_METERS) {
+    const label = mode === 'fly' ? 'Fly' : 'Walk';
+    return `${label} · ${distanceKm.toFixed(2)} / ${(radiusMeters / 1000).toFixed(2)} km from the park`;
+  }
+
+  globalThis.KaiTakNavigation = Object.freeze({ PARK_CENTER, PLAY_RADIUS_METERS, distanceMeters, clampToPlayArea, formatStatus });
+})();
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const { PARK_CENTER, PLAY_RADIUS_METERS, clampToPlayArea, distanceMeters, formatStatus } = KaiTakNavigation;
+  const message = $('message'), stats = $('stats'), canvasHost = $('cesiumContainer'), modeButton = $('mode');
+  const apiKey = (window.KAI_TAK_API_KEY || '').trim();
+  const KEY_PLACEHOLDER = 'PASTE_OPEN3DHK_API_KEY_HERE';
+  const tileUrl = `https://data.map.gov.hk/api/3d-data/3dtiles/f2/tileset.json?key=${encodeURIComponent(apiKey)}`;
+  const WALK_HEIGHT = 1.7, WALK_SPEED = 3.2, SPRINT_SPEED = 5.8, FLY_SPEED = 18, FLY_SPRINT_SPEED = 55;
+  let viewer, tileset, mode = 'walk', locked = false, lastTime = 0, lastHud = 0;
+  const keys = new Set();
+  const player = { longitude: PARK_CENTER.longitude, latitude: PARK_CENTER.latitude, ground: 5, height: 6.7, heading: 0, pitch: -0.12 };
+
+  const setMessage = (text, error = false) => {
+    message.textContent = text;
+    message.classList.toggle('error', error);
+  };
+  const setMode = (next) => {
+    mode = next === 'fly' ? 'fly' : 'walk';
+    modeButton.textContent = `Mode: ${mode === 'walk' ? 'Walk' : 'Fly'}`;
+    const distanceKm = distanceMeters(PARK_CENTER.longitude, PARK_CENTER.latitude, player.longitude, player.latitude) / 1000;
+    stats.textContent = formatStatus(mode, distanceKm, PLAY_RADIUS_METERS);
+  };
+  const cartographicAt = (longitude, latitude) => new Cesium.Cartographic(Cesium.Math.toRadians(longitude), Cesium.Math.toRadians(latitude));
+  const sampledGround = (longitude, latitude) => {
+    if (!tileset || !viewer) return player.ground;
+    const height = tileset.getHeight(cartographicAt(longitude, latitude), viewer.scene);
+    return Number.isFinite(height) ? height : player.ground;
+  };
+  const cameraPosition = () => Cesium.Cartesian3.fromDegrees(player.longitude, player.latitude, player.height);
+
+  async function loadMap() {
+    if (!window.Cesium) {
+      setMessage('CesiumJS could not load. Check your internet connection and reload.', true);
+      return;
+    }
+    try {
+      viewer = new Cesium.Viewer('cesiumContainer', {
+        animation: false, timeline: false, baseLayerPicker: false, baseLayer: false, imageryProvider: false,
+        geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+        fullscreenButton: false, infoBox: false, selectionIndicator: false, shadows: false,
+        terrainProvider: new Cesium.EllipsoidTerrainProvider()
+      });
+      viewer.scene.screenSpaceCameraController.enableInputs = false;
+      viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#192936');
+      viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#9fc4d7');
+      viewer.scene.globe.show = true;
+      viewer.camera.setView({ destination: cameraPosition(), orientation: { heading: player.heading, pitch: player.pitch, roll: 0 } });
+      viewer.scene.preUpdate.addEventListener(() => updatePlayer(performance.now()));
+      if (!apiKey || apiKey === KEY_PLACEHOLDER) {
+        setMessage('Add your Open3Dhk API key in window.KAI_TAK_API_KEY in this HTML to load map tiles.', true);
+        return;
+      }
+      setMessage('Connecting to Open3Dhk map tiles…');
+      tileset = await Cesium.Cesium3DTileset.fromUrl(tileUrl, {
+        maximumScreenSpaceError: 12,
+        cacheBytes: 512 * 1024 * 1024,
+        dynamicScreenSpaceError: true
+      });
+      viewer.scene.primitives.add(tileset);
+      setMessage('Map loaded · Walk or Fly within 3 km of Kai Tak Sports Park');
+      player.ground = sampledGround(player.longitude, player.latitude);
+      player.height = player.ground + WALK_HEIGHT;
+      viewer.camera.setView({ destination: cameraPosition(), orientation: { heading: player.heading, pitch: player.pitch, roll: 0 } });
+    } catch (error) {
+      console.error('Kai Tak 3D map failed:', error);
+      setMessage('The 3D map failed to start or load. Check the API key, internet connection, and browser support.', true);
+    }
+  }
+
+  function switchMode() { setMode(mode === 'walk' ? 'fly' : 'walk'); }
+  modeButton.addEventListener('click', switchMode);
+  $('start').addEventListener('click', () => {
+    document.body.classList.add('playing');
+    if (viewer && viewer.canvas.requestPointerLock) viewer.canvas.requestPointerLock();
+  });
+  canvasHost.addEventListener('click', () => {
+    if (document.body.classList.contains('playing') && viewer && viewer.canvas.requestPointerLock) viewer.canvas.requestPointerLock();
+  });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === (viewer && viewer.canvas); });
+  document.addEventListener('mousemove', (event) => {
+    if (!locked) return;
+    player.heading += event.movementX * 0.0022;
+    player.pitch = Math.max(-1.35, Math.min(0.55, player.pitch - event.movementY * 0.0018));
+  });
+  document.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'e', 'q', 'shift'].includes(key)) { keys.add(key); event.preventDefault(); }
+    if (key === 'v' && !event.repeat) switchMode();
+  });
+  document.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  function updatePlayer(time) {
+    if (!viewer) return;
+    const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+    lastTime = time;
+    if (dt > 0 && document.body.classList.contains('playing')) {
+      const forward = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0);
+      const strafe = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
+      const length = Math.hypot(forward, strafe) || 1;
+      const speed = mode === 'walk' ? (keys.has('shift') ? SPRINT_SPEED : WALK_SPEED) : (keys.has('shift') ? FLY_SPRINT_SPEED : FLY_SPEED);
+      const moveForward = forward / length * speed * dt, moveRight = strafe / length * speed * dt;
+      const east = Math.sin(player.heading) * moveForward + Math.cos(player.heading) * moveRight;
+      const north = Math.cos(player.heading) * moveForward - Math.sin(player.heading) * moveRight;
+      const metresPerDegree = Math.PI * 6371008.8 / 180;
+      const candidateLon = player.longitude + east / (metresPerDegree * Math.max(0.05, Math.cos(Cesium.Math.toRadians(player.latitude))));
+      const candidateLat = player.latitude + north / metresPerDegree;
+      const [boundedLon, boundedLat] = clampToPlayArea(candidateLon, candidateLat);
+
+      if (mode === 'walk') {
+        const nextGround = sampledGround(boundedLon, boundedLat);
+        // Treat a sharp upward surface jump as a wall; small changes follow slopes and steps.
+        if (nextGround <= player.ground + 2.2) {
+          player.longitude = boundedLon;
+          player.latitude = boundedLat;
+          player.ground = nextGround;
+        }
+        player.height = player.ground + WALK_HEIGHT;
+      } else {
+        player.longitude = boundedLon;
+        player.latitude = boundedLat;
+        const vertical = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0);
+        player.height = Math.max(player.ground + 2, player.height + vertical * speed * dt);
+      }
+      viewer.camera.setView({ destination: cameraPosition(), orientation: { heading: player.heading, pitch: player.pitch, roll: 0 } });
+    }
+    if (time - lastHud > 250) {
+      lastHud = time;
+      const distanceKm = distanceMeters(PARK_CENTER.longitude, PARK_CENTER.latitude, player.longitude, player.latitude) / 1000;
+      stats.textContent = formatStatus(mode, distanceKm, PLAY_RADIUS_METERS);
+    }
+  }
+
+  loadMap();
+})();
+
+</script>
+</body>
+</html>
