@@ -108,6 +108,21 @@ Some easy first tweaks:
 - **Brightness and light rays:** `EXPO` and `RAYS` in `main.js`
 - **Swimming speed:** search for `26 : 7` in `main.js` (fast speed : normal speed)
 
+## Kai Tak outdoor explorer
+
+`kai-tak.html` is a separate walk/fly explorer for the area within 3 km of Kai Tak Sports Park, Hong Kong, built on CesiumJS and Open3Dhk 3D tiles.
+
+- Get an Open3Dhk 3D Visualisation Map API key and set `window.KAI_TAK_API_KEY` in the HTML (or in `source/kai-tak/template.html` before rebuilding). The key is visible to anyone who opens the page.
+- Rebuild with `cd source && npm run build:kai-tak`. Run the tests with `npm test`.
+- It needs an internet connection: CesiumJS and the map tiles load from the web.
+- Controls: `WASD` move, mouse look, `Shift` sprint, `V` switch Walk/Fly, `Q`/`E` down/up in Fly mode.
+
+### Publish the Kai Tak explorer
+
+The GitHub Pages workflow publishes Kai Tak at the site root and keeps Abyssal Garden at `/abyssal-garden.html`. Set the repository's Pages source to **GitHub Actions** and set the Pages custom domain to `kaitak.ttwong.online` in repository settings. The checked-in `CNAME` documents the domain; GitHub does not apply a custom domain from a CNAME file when using a custom Actions workflow.
+
+At your DNS provider, add a CNAME record for `kaitak.ttwong.online` pointing to `kaon.github.io`. To load the live map on the published page, add an Actions repository secret named `OPEN3DHK_API_KEY`; without it, the page keeps its key placeholder and explains that the map key is missing. See [GitHub's custom domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) and [Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
 ## License
 
 [MIT](LICENSE): free to use, change and share, including in your own projects.

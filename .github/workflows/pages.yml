@@ -1,0 +1,64 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - feat/kai-tak-explorer
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Build the Kai Tak page
+        run: |
+          node source/build.mjs --kai-tak
+          mkdir -p _site
+          cp kai-tak.html _site/index.html
+          cp index.html _site/abyssal-garden.html
+          cp CNAME _site/CNAME
+      - name: Apply optional Open3Dhk API key
+        env:
+          OPEN3DHK_API_KEY: ${{ secrets.OPEN3DHK_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          key = os.environ.get("OPEN3DHK_API_KEY", "")
+          page = Path("_site/index.html")
+          html = page.read_text(encoding="utf-8")
+          if key:
+              html = html.replace("PASTE_OPEN3DHK_API_KEY_HERE", key)
+              page.write_text(html, encoding="utf-8")
+          PY
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -13,9 +13,13 @@
     return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(Math.min(1, a)));
   }
 
-  function clampToPlayArea(longitude, latitude, center = PARK_CENTER, radius = PLAY_RADIUS_METERS) {
+  function clampToPlayArea(longitude, latitude, center = PARK_CENTER, radius = PLAY_RADIUS_METERS, out = [0, 0]) {
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
+      out[0] = center.longitude; out[1] = center.latitude;
+      return out;
+    }
     const distance = distanceMeters(center.longitude, center.latitude, longitude, latitude);
-    if (distance <= radius) return [longitude, latitude];
+    if (distance <= radius) { out[0] = longitude; out[1] = latitude; return out; }
 
     const phi1 = radians(center.latitude), lambda1 = radians(center.longitude);
     const phi2 = radians(latitude), lambda2 = radians(longitude);
@@ -30,7 +34,8 @@
       Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(phi1),
       Math.cos(angularDistance) - Math.sin(phi1) * Math.sin(phi)
     );
-    return [degrees(lambda), degrees(phi)];
+    out[0] = degrees(lambda); out[1] = degrees(phi);
+    return out;
   }
 
   function formatStatus(mode, distanceKm, radiusMeters = PLAY_RADIUS_METERS) {

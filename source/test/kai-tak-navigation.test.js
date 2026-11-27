@@ -35,3 +35,21 @@ test('frame updates attach to a created scene without a viewer polling loop', ()
   assert.match(appSource, /viewer\.scene\.preUpdate\.addEventListener/);
   assert.doesNotMatch(appSource, /waitForViewer|requestAnimationFrame\(waitForViewer\)/);
 });
+
+test('non-finite positions fall back to the park center', () => {
+  const [lon, lat] = clampToPlayArea(NaN, Infinity);
+  assert.equal(lon, PARK_CENTER.longitude);
+  assert.equal(lat, PARK_CENTER.latitude);
+});
+
+test('clampToPlayArea writes into a supplied output array', () => {
+  const out = [0, 0];
+  const result = clampToPlayArea(PARK_CENTER.longitude + 0.06, PARK_CENTER.latitude, undefined, undefined, out);
+  assert.equal(result, out);
+  assert.ok(Math.abs(distanceMeters(PARK_CENTER.longitude, PARK_CENTER.latitude, out[0], out[1]) - PLAY_RADIUS_METERS) < 1);
+});
+
+test('a missing API key stops the map before a viewer is created', () => {
+  const appSource = readFileSync(new URL('../kai-tak/main.js', import.meta.url), 'utf8');
+  assert.match(appSource, /if \(!hasKey\) \{[\s\S]*?return;[\s\S]*?new Cesium\.Viewer/);
+});
